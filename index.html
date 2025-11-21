@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hızlı Tıkla!</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f0f0;
+            overflow: hidden;
+            padding: 20px;
+            box-sizing: border-box;
+            transition: background-color 1s ease-in-out;
+        }
+
+        /* Ortak ekran ayarları (menü, oyun alanı, mağaza vb.) */
+        .game-screen {
+            display: none; /* Başlangıçta hepsi gizli */
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        #main-menu {
+            display: flex; /* Başlangıçta ana menü görünür */
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            background-color: #fff;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        #main-menu h1 {
+            color: #2ecc71;
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        #main-menu button {
+            padding: 15px 30px;
+            font-size: 1.5em;
+            cursor: pointer;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-out;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            width: 80%; /* Buton genişliği */
+            max-width: 300px;
+        }
+
+        #main-menu button:hover {
+            background-color: #2980b9;
+            transform: translateY(-2px);
+        }
+        #main-menu button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        #top-info {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 15px;
+            padding: 0 10px;
+        }
+
+        #score-board, #timer-board, #coins-board { /* Coin board eklendi */
+            font-size: 1.8em;
+            color: #333;
+            font-weight: bold;
+            flex: 1;
+            text-align: center;
+        }
+        #coins-board {
+            color: #f1c40f; /* Altın rengi */
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+
+        #game-container {
+            position: relative;
+            width: 90vw;
+            max-width: 550px;
+            height: 65vh;
+            max-height: 650px;
+            border: 3px solid #555;
+            background-color: #fff;
+            overflow: hidden;
+            touch-action: manipulation;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            transition: background-color 0.5s ease-in-out;
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="10" fill="%23e74c3c" stroke="%23c0392b" stroke-width="2"/></svg>') 15 15, auto;
+        }
+
+        /* Daireler için genel stil */
+        .circle {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background-color: #e74c3c; /* Varsayılan kırmızı */
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            transition: transform 0.1s ease-out, background-color 0.1s ease-out, box-shadow 0.1s ease-out;
+            transform: scale(0);
+            opacity: 0;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .circle.active {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        /* Daire türleri için özel renkler */
+        .circle.bad { background-color: #34495e; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .circle.boss { background-color: #f1c40f; border: 3px solid #e67e22; box-shadow: 0 0 15px rgba(241, 196, 15, 0.7); }
+        .circle.power-up { background-color: #9b59b6; box-shadow: 0 0 10px rgba(155, 89, 182, 0.5); }
+        
+        /* Yeni Daire Temaları */
+        .circle.skin-blue { background-color: #3498db; }
+        .circle.skin-green { background-color: #27ae60; }
+        .circle.skin-purple { background-color: #8e44ad; }
+        .circle.skin-gold { background-color: #e67e22; border: 2px solid #f39c12; }
+
+
+        @keyframes explode {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        @keyframes shrink {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .circle.explode { animation: explode 0.3s forwards; }
+        .circle.shrink { animation: shrink 0.3s forwards; }
+
+        .particle {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+            animation: particleFade 0.5s forwards;
+            opacity: 0;
+            z-index: 102;
+        }
+
+        @keyframes particleFade {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        #feedback-message {
+            position: absolute;
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #2ecc71;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            pointer-events: none;
+            opacity: 0;
+            animation: fadeOutUp 1s ease-out forwards;
+            z-index: 100;
+        }
+
+        @keyframes fadeOutUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+
+        #player-score-feedback {
+            position: absolute;
+            font-size: 2em;
+            font-weight: bold;
+            color: #2980b9;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+            pointer-events: none;
+            opacity: 0;
+            animation: scorePop 0.6s ease-out forwards;
+            z-index: 101;
+        }
+
+        @keyframes scorePop {
+            0% { transform: scale(0.8) translateY(0); opacity: 0.8; }
+            50% { transform: scale(1.2) translateY(-20px); opacity: 1; }
+            100% { transform: scale(0.8) translateY(-40px); opacity: 0; }
+        }
+
+        #player-name-input {
+            margin: 20px 0 10px 0;
+            text-align: center;
+        }
+        #player-name-input label {
+            font-size: 1.1em;
+            color: #555;
+            margin-right: 10px;
+        }
+        #player-name-input input {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1em;
+            outline: none;
+            width: 150px;
+        }
+        #player-name-input input:focus {
+            border-color: #2ecc71;
+            box-shadow: 0 0 5px rgba(46, 204, 113, 0.5);
+        }
+
+        #difficulty-selection {
+            margin-bottom: 20px;
+            font-size: 1.1em;
+            color: #555;
+        }
+
+        #difficulty {
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 0.9em;
+            margin-left: 10px;
+            background-color: #f9f9f9;
+        }
+
+        .game-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            position: relative;
+            z-index: 50;
+        }
+
+        .game-buttons button {
+            padding: 12px 25px;
+            font-size: 1.3em;
+            cursor: pointer;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-out;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .game-buttons button:hover {
+            background-color: #27ae60;
+            transform: translateY(-2px);
+        }
+        .game-buttons button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        #message {
+            font-size: 2.2em;
+            color: #333;
+            margin-top: 25px;
+            text-align: center;
+            font-weight: bold;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #high-scores {
+            margin-top: 30px;
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            width: 90vw;
+            max-width: 400px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            position: relative;
+            z-index: 40;
+        }
+
+        #high-scores h3 {
+            text-align: center;
+            color: #34495e;
+            margin-bottom: 15px;
+            font-size: 1.6em;
+        }
+
+        #score-list {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        #score-list li {
+            padding: 10px 0;
+            border-bottom: 1px dashed #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.1em;
+            color: #555;
+        }
+
+        #score-list li:last-child {
+            border-bottom: none;
+        }
+
+        #score-list li .score-value {
+            font-weight: bold;
+            color: #2980b9;
+            white-space: nowrap;
+        }
+        #score-list li .score-player {
+            font-style: italic;
+            color: #666;
+            margin-left: 10px;
+            flex-grow: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #score-list li .score-difficulty {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            margin-left: 10px;
+            white-space: nowrap;
+        }
+
+        #power-up-display {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            z-index: 100;
+        }
+
+        #power-up-display.active {
+            opacity: 1;
+        }
+
+        #power-up-display span {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        #power-up-timer {
+            margin-left: 10px;
+            font-weight: bold;
+            color: #ffeb3b;
+        }
+
+        /* Tutorial overlay */
+        #tutorial-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        #tutorial-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #tutorial-content {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        #tutorial-content h2 {
+            color: #2ecc71;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        #tutorial-content p {
+            font-size: 1.1em;
+            line-height: 1.6;
+            color: #444;
+            margin-bottom: 15px;
+        }
+
+        #tutorial-content button {
+            padding: 10px 25px;
+            font-size: 1.2em;
+            background-color: #2980b9;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+        #tutorial-content button:hover {
+            background-color: #2471a3;
+        }
+
+        #countdown-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 6em;
+            font-weight: bold;
+            color: #e74c3c;
+            text-shadow: 4px 4px 8px rgba(0,0,0,0.4);
+            z-index: 150;
+            opacity: 0;
+            animation: countdownPop 1s ease-out forwards infinite;
+            pointer-events: none;
+        }
+
+        @keyframes countdownPop {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+        }
+
+        /* Yeni: Mağaza Ekranı */
+        #shop-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 500px;
+            width: 90vw;
+            position: relative;
+        }
+
+        #shop-screen h2 {
+            color: #2ecc71;
+            font-size: 2.2em;
+            margin-bottom: 20px;
+        }
+
+        #shop-coins {
+            font-size: 1.8em;
+            color: #f1c40f;
+            font-weight: bold;
+            margin-bottom: 25px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        #skin-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); /* Responsive ızgara */
+            gap: 20px;
+            margin-bottom: 30px;
+            width: 100%;
+        }
+
+        .skin-item {
+            background-color: #f9f9f9;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .skin-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+        }
+
+        .skin-preview {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #ccc; /* Varsayılan */
+            border: 2px solid #ddd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.8em;
+            color: #666;
+            font-weight: bold;
+        }
+        /* Skin önizleme renkleri */
+        .skin-preview.default { background-color: #e74c3c; }
+        .skin-preview.blue { background-color: #3498db; }
+        .skin-preview.green { background-color: #27ae60; }
+        .skin-preview.purple { background-color: #8e44ad; }
+        .skin-preview.gold { background-color: #e67e22; border: 2px solid #f39c12; }
+
+
+        .skin-item h4 {
+            margin: 5px 0;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .skin-item p {
+            font-size: 0.9em;
+            color: #777;
+            margin: 0;
+        }
+
+        .skin-price {
+            font-weight: bold;
+            color: #f1c40f;
+            font-size: 1.1em;
+        }
+
+        .skin-item button {
+            padding: 8px 15px;
+            font-size: 1em;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+        .skin-item button:hover {
+            background-color: #27ae60;
+        }
+        .skin-item button.equipped {
+            background-color: #7f8c8d; /* Gri renk */
+            cursor: default;
+        }
+        .skin-item button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* Yeni: Görevler ve Başarımlar Ekranı */
+        #quests-achievements-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 550px;
+            width: 90vw;
+            position: relative;
+        }
+
+        #quests-achievements-screen h2 {
+            color: #2ecc71;
+            font-size: 2.2em;
+            margin-bottom: 20px;
+        }
+
+        #qa-tabs {
+            display: flex;
+            width: 100%;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .qa-tab-button {
+            flex: 1;
+            padding: 12px;
+            font-size: 1.2em;
+            cursor: pointer;
+            background-color: #f0f0f0;
+            border: none;
+            border-bottom: 2px solid transparent;
+            transition: background-color 0.2s ease-in-out, border-bottom-color 0.2s ease-in-out;
+        }
+
+        .qa-tab-button.active {
+            background-color: #fff;
+            border-bottom-color: #3498db;
+            font-weight: bold;
+        }
+
+        .qa-tab-button:hover:not(.active) {
+            background-color: #e0e0e0;
+        }
+
+        .qa-content {
+            width: 100%;
+        }
+
+        .qa-section {
+            display: none; /* Sekme içeriği başlangıçta gizli */
+            flex-direction: column;
+            gap: 15px;
+            padding-top: 15px;
+        }
+
+        .qa-section.active {
+            display: flex;
+        }
+
+        .qa-item {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .qa-item h4 {
+            margin: 0;
+            color: #333;
+            font-size: 1.2em;
+        }
+
+        .qa-item p {
+            margin: 0;
+            font-size: 0.95em;
+            color: #666;
+        }
+
+        .qa-item .progress-bar-container {
+            width: 100%;
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            height: 10px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .qa-item .progress-bar {
+            height: 100%;
+            background-color: #2ecc71;
+            width: 0%;
+            border-radius: 5px;
+            transition: width 0.3s ease-out;
+        }
+
+        .qa-item .qa-reward {
+            font-weight: bold;
+            color: #f1c40f;
+            font-size: 1em;
+            text-align: right;
+            margin-top: 10px;
+        }
+        .qa-item .completed-text {
+            color: #2ecc71;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .qa-item button.collect-reward {
+            padding: 8px 15px;
+            font-size: 0.9em;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background-color 0.2s ease-in-out;
+        }
+        .qa-item button.collect-reward:hover {
+            background-color: #2980b9;
+        }
+        .qa-item button.collect-reward:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+
+    </style>
+</head>
+<body>
+    <div id="main-menu" class="game-screen">
+        <h1>Hızlı Tıkla!</h1>
+        <button id="play-button">Oyuna Başla</button>
+        <button id="menu-tutorial-button">Nasıl Oynanır?</button>
+        <button id="menu-shop-button">Mağaza</button> <button id="menu-quests-achievements-button">Görevler & Başarımlar</button> <button id="menu-scores-button">En Yüksek Skorlar</button>
+    </div>
+
+    <div id="game-area" class="game-screen">
+        <div id="top-info">
+            <div id="score-board">Puan: <span id="score">0</span></div>
+            <div id="coins-board">Para: <span id="coins">0</span></div> <div id="timer-board">Süre: <span id="timer">30</span></div>
+        </div>
+
+        <div id="game-container">
+            <div id="feedback-message"></div>
+            <div id="player-score-feedback"></div>
+            <div id="power-up-display">
+                Aktif Güçlendirme: <span id="active-power-up"></span> (<span id="power-up-timer"></span>s)
+            </div>
+            <div id="countdown-message"></div>
+        </div>
+
+        <div id="player-name-input">
+            <label for="player-name">Adın:</label>
+            <input type="text" id="player-name" placeholder="Adını Gir" maxlength="15">
+        </div>
+
+        <div id="difficulty-selection">
+            <label for="difficulty">Zorluk Seviyesi:</label>
+            <select id="difficulty">
+                <option value="easy">Kolay</option>
+                <option value="medium" selected>Orta</option>
+                <option value="hard">Zor</option>
+                <option value="insane">Çılgın</option>
+            </select>
+        </div>
+
+        <div class="game-buttons">
+            <button id="start-game-button">Oyunu Başlat</button>
+            <button id="game-tutorial-button">Nasıl Oynanır?</button>
+            <button id="reset-button" style="display: none;">Tekrar Oyna</button>
+            <button id="back-to-menu-button">Menüye Dön</button>
+        </div>
+
+        <div id="message"></div>
+
+        <div id="high-scores">
+            <h3>En Yüksek Skorlar</h3>
+            <ol id="score-list"></ol>
+        </div>
+    </div>
+
+    <div id="shop-screen" class="game-screen">
+        <h2>Mağaza</h2>
+        <div id="shop-coins">Paran: <span id="shop-coin-display">0</span></div>
+        <div id="skin-list">
+            </div>
+        <button id="shop-back-button">Geri Dön</button>
+    </div>
+
+    <div id="quests-achievements-screen" class="game-screen">
+        <h2>Görevler & Başarımlar</h2>
+        <div id="qa-tabs">
+            <button class="qa-tab-button active" data-tab="quests">Günlük Görevler</button>
+            <button class="qa-tab-button" data-tab="achievements">Başarımlar</button>
+        </div>
+        <div class="qa-content">
+            <div id="quests-section" class="qa-section active">
+                </div>
+            <div id="achievements-section" class="qa-section">
+                </div>
+        </div>
+        <button id="qa-back-button">Geri Dön</button>
+    </div>
+
+
+    <div id="tutorial-overlay">
+        <div id="tutorial-content">
+            <h2>Nasıl Oynanır?</h2>
+            <p>Ekranda beliren **kırmızı dairelere** hızlıca tıkla ve puan kazan!</p>
+            <p>**Siyah dairelere** tıklamaktan kaçın, yoksa puan kaybedersin.</p>
+            <p>**Mor daireler** sana özel güçlendirmeler verir.</p>
+            <p>**Sarı daire** (Boss) daha fazla puan verir ama tıklaması daha zordur.</p>
+            <p>Ne kadar hızlı tıklarsan, **kombo puanları** kazanırsın!</p>
+            <p>Kazandığın paralarla **Mağaza**'dan yeni daire temaları alabilirsin!</p>
+            <p>**Görevler**'i tamamlayarak bonus paralar ve başarımlar kazanabilirsin!</p>
+            <button id="close-tutorial">Anladım!</button>
+        </div>
+    </div>
+
+    <script>
+        const mainMenu = document.getElementById('main-menu');
+        const playButton = document.getElementById('play-button');
+        const menuTutorialButton = document.getElementById('menu-tutorial-button');
+        const menuShopButton = document.getElementById('menu-shop-button');
+        const menuQuestsAchievementsButton = document.getElementById('menu-quests-achievements-button');
+        const menuScoresButton = document.getElementById('menu-scores-button');
+
+        const gameArea = document.getElementById('game-area');
+        const gameContainer = document.getElementById('game-container');
+        const scoreSpan = document.getElementById('score');
+        const coinsSpan = document.getElementById('coins'); // Para göstergesi
+        const timerSpan = document.getElementById('timer');
+        const startGameButton = document.getElementById('start-game-button');
+        const resetButton = document.getElementById('reset-button');
+        const gameTutorialButton = document.getElementById('game-tutorial-button');
+        const backToMenuButton = document.getElementById('back-to-menu-button');
+        const messageDiv = document.getElementById('message');
+        const difficultySelect = document.getElementById('difficulty');
+        const highScoresDiv = document.getElementById('high-scores');
+        const scoreList = document.getElementById('score-list');
+        const playerNameInput = document.getElementById('player-name');
+        const feedbackMessageDiv = document.getElementById('feedback-message');
+        const playerScoreFeedbackDiv = document.getElementById('player-score-feedback');
+        const tutorialOverlay = document.getElementById('tutorial-overlay');
+        const closeTutorialButton = document.getElementById('close-tutorial');
+        const powerUpDisplay = document.getElementById('power-up-display');
+        const activePowerUpSpan = document.getElementById('active-power-up');
+        const powerUpTimerSpan = document.getElementById('power-up-timer');
+        const countdownMessage = document.getElementById('countdown-message');
+
+        const shopScreen = document.getElementById('shop-screen');
+        const shopCoinDisplay = document.getElementById('shop-coin-display');
+        const skinList = document.getElementById('skin-list');
+        const shopBackButton = document.getElementById('shop-back-button');
+
+        const questsAchievementsScreen = document.getElementById('quests-achievements-screen');
+        const qaTabButtons = document.querySelectorAll('.qa-tab-button');
+        const questsSection = document.getElementById('quests-section');
+        const achievementsSection = document.getElementById('achievements-section');
+        const qaBackButton = document.getElementById('qa-back-button');
+
+
+        let score = 0;
+        let coins = 0; // Para birimi
+        let timeLeft = 30;
+        let gameInterval;
+        let timerInterval;
+        let gameRunning = false;
+        let activeCircles = [];
+        let circleSpawnCounter = 0;
+        const MAX_ACTIVE_CIRCLES = 4;
+
+        // Kombo Sistemi
+        let comboCount = 0;
+        let lastClickTime = 0;
+        const COMBO_THRESHOLD = 500;
+
+        // Güçlendirme Sistemi
+        let activePowerUp = null;
+        let doubleScoreActive = false;
+        let timeFreezeActive = false;
+        let timeFreezeEndTime = 0;
+        let giantCircleActive = false;
+        let powerUpCountdownInterval;
+
+        // Arka Plan Renkleri
+        const backgroundColors = ['#f0f0f0', '#e0e7f2', '#f2e0e7', '#e7f2e0', '#f2f2e0', '#e0f2f2'];
+        let currentColorIndex = 0;
+        let backgroundColorInterval;
+
+        // Oyun Durumu (localStorage için)
+        let playerStats = {
+            totalClicks: 0,
+            goodClicks: 0,
+            badClicks: 0,
+            bossesDestroyed: 0,
+            powerUpsCollected: 0,
+            totalCombos: 0, // Her 5'li kombo bir sayılır
+            gamesPlayed: 0
+        };
+        let dailyQuests = [];
+        let equippedSkin = 'default'; // Başlangıç daire teması
+
+        // Zorluk Seviyeleri Ayarları
+        const difficultySettings = {
+            easy: {
+                circleSize: 80, goodCircleSpawnChance: 0.8, badCircleSpawnChance: 0.1, powerUpSpawnChance: 0.05, bossCircleSpawnChance: 0.05,
+                circleSpawnIntervalMin: 1200, circleSpawnIntervalMax: 1800, circleStayTimeMin: 2000, circleStayTimeMax: 3000,
+                gameDuration: 45, comboBonus: 2, bossSpawnRate: 15, coinPerClick: 1
+            },
+            medium: {
+                circleSize: 60, goodCircleSpawnChance: 0.7, badCircleSpawnChance: 0.15, powerUpSpawnChance: 0.1, bossCircleSpawnChance: 0.05,
+                circleSpawnIntervalMin: 800, circleSpawnIntervalMax: 1400, circleStayTimeMin: 1500, circleStayTimeMax: 2500,
+                gameDuration: 30, comboBonus: 3, bossSpawnRate: 10, coinPerClick: 2
+            },
+            hard: {
+                circleSize: 40, goodCircleSpawnChance: 0.6, badCircleSpawnChance: 0.2, powerUpSpawnChance: 0.1, bossCircleSpawnChance: 0.1,
+                circleSpawnIntervalMin: 500, circleSpawnIntervalMax: 1000, circleStayTimeMin: 1000, circleStayTimeMax: 2000,
+                gameDuration: 25, comboBonus: 5, bossSpawnRate: 7, coinPerClick: 3
+            },
+            insane: {
+                circleSize: 30, goodCircleSpawnChance: 0.5, badCircleSpawnChance: 0.3, powerUpSpawnChance: 0.1, bossCircleSpawnChance: 0.1,
+                circleSpawnIntervalMin: 300, circleSpawnIntervalMax: 800, circleStayTimeMin: 800, circleStayTimeMax: 1500,
+                gameDuration: 20, comboBonus: 10, bossSpawnRate: 5, coinPerClick: 5
+            }
+        };
+
+        // Daire Temaları
+        const skins = [
+            { id: 'default', name: 'Varsayılan', colorClass: 'default', price: 0, owned: true },
+            { id: 'blue', name: 'Mavi', colorClass: 'blue', price: 100, owned: false },
+            { id: 'green', name: 'Yeşil', colorClass: 'green', price: 150, owned: false },
+            { id: 'purple', name: 'Mor', colorClass: 'purple', price: 200, owned: false },
+            { id: 'gold', name: 'Altın', colorClass: 'gold', price: 500, owned: false }
+        ];
+
+        // Başarımlar
+        const achievements = [
+            { id: 'first_game', name: 'İlk Adım', description: 'İlk oyununu oyna.', target: 1, current: 0, reward: 20, completed: false },
+            { id: 'total_100_clicks', name: 'Acemi Tıkırtı', description: 'Toplam 100 daireye tıkla.', target: 100, current: 0, reward: 50, completed: false },
+            { id: 'total_500_clicks', name: 'Usta Tıkırtı', description: 'Toplam 500 daireye tıkla.', target: 500, current: 0, reward: 150, completed: false },
+            { id: 'boss_slayer', name: 'Boss Avcısı', description: '10 Boss daire yok et.', target: 10, current: 0, reward: 100, completed: false },
+            { id: 'kombo_master', name: 'Kombo Kralı', description: 'Toplam 50 kombo yap.', target: 50, current: 0, reward: 100, completed: false },
+            { id: 'all_difficulties', name: 'Her Zorluk', description: 'Tüm zorluk seviyelerinde en az bir oyun oyna.', target: 4, current: { easy: false, medium: false, hard: false, insane: false }, reward: 250, completed: false }
+        ];
+
+        // Günlük Görevler Tipleri
+        const questTypes = [
+            { name: 'Tıkla', targetType: 'totalClicks', minTarget: 20, maxTarget: 50, rewardMultiplier: 1.5 },
+            { name: 'İyiye Tıkla', targetType: 'goodClicks', minTarget: 15, maxTarget: 40, rewardMultiplier: 1.8 },
+            { name: 'Kötüyü Kaçırma', targetType: 'badClicks', minTarget: 1, maxTarget: 5, rewardMultiplier: 2.0 }, // Amaç tıklamamak olduğu için targetType uygun değil, özel ele alınmalı.
+            { name: 'Boss Yok Et', targetType: 'bossesDestroyed', minTarget: 1, maxTarget: 3, rewardMultiplier: 2.5 },
+            { name: 'Kombo Yap', targetType: 'totalCombos', minTarget: 2, maxTarget: 5, rewardMultiplier: 2.2 },
+            { name: 'Güçlendirme Topla', targetType: 'powerUpsCollected', minTarget: 1, maxTarget: 3, rewardMultiplier: 1.7 }
+        ];
+
+        // --- Local Storage Yönetimi ---
+        function loadGameData() {
+            const savedCoins = localStorage.getItem('coins');
+            if (savedCoins !== null) coins = parseInt(savedCoins);
+
+            const savedStats = localStorage.getItem('playerStats');
+            if (savedStats) playerStats = JSON.parse(savedStats);
+
+            const savedSkins = localStorage.getItem('skins');
+            if (savedSkins) {
+                const loadedSkins = JSON.parse(savedSkins);
+                skins.forEach(skin => {
+                    const loadedSkin = loadedSkins.find(s => s.id === skin.id);
+                    if (loadedSkin) skin.owned = loadedSkin.owned;
+                });
+            }
+
+            const savedEquippedSkin = localStorage.getItem('equippedSkin');
+            if (savedEquippedSkin) equippedSkin = savedEquippedSkin;
+
+            const savedAchievements = localStorage.getItem('achievements');
+            if (savedAchievements) {
+                const loadedAchievements = JSON.parse(savedAchievements);
+                achievements.forEach(ach => {
+                    const loadedAch = loadedAchievements.find(la => la.id === ach.id);
+                    if (loadedAch) {
+                        ach.current = loadedAch.current;
+                        ach.completed = loadedAch.completed;
+                    }
+                });
+            }
+
+            const savedDailyQuests = localStorage.getItem('dailyQuests');
+            const lastQuestDate = localStorage.getItem('lastQuestDate');
+            const today = new Date().toDateString();
+
+            if (savedDailyQuests && lastQuestDate === today) {
+                dailyQuests = JSON.parse(savedDailyQuests);
+            } else {
+                generateDailyQuests(); // Yeni gün, yeni görevler
+                localStorage.setItem('lastQuestDate', today);
+            }
+
+            updateCoinDisplay();
+            displayHighScores(); // Skorları yükler
+            updateQuestsAchievementsDisplay(); // Görev ve başarımları yükler
+        }
+
+        function saveGameData() {
+            localStorage.setItem('coins', coins);
+            localStorage.setItem('playerStats', JSON.stringify(playerStats));
+            localStorage.setItem('skins', JSON.stringify(skins.map(s => ({ id: s.id, owned: s.owned })))); // Sadece owned durumunu kaydet
+            localStorage.setItem('equippedSkin', equippedSkin);
+            localStorage.setItem('achievements', JSON.stringify(achievements));
+            localStorage.setItem('dailyQuests', JSON.stringify(dailyQuests));
+        }
+
+        // --- Coin ve Skor Tablosu Fonksiyonları ---
+        function updateCoinDisplay() {
+            coinsSpan.textContent = coins;
+            if (shopScreen.style.display === 'flex') { // Mağaza açıksa oradaki göstergeyi de güncelle
+                shopCoinDisplay.textContent = coins;
+            }
+        }
+
+        function getHighScores() {
+            const scores = localStorage.getItem('highScores');
+            return scores ? JSON.parse(scores) : [];
+        }
+
+        function saveHighScore(newScore, playerName, difficulty) {
+            let scores = getHighScores();
+            scores.push({ score: newScore, name: playerName || 'Anonim', difficulty: difficulty });
+            scores.sort((a, b) => b.score - a.score);
+            scores = scores.slice(0, 10);
+            localStorage.setItem('highScores', JSON.stringify(scores));
+            displayHighScores();
+        }
+
+        function displayHighScores() {
+            const scores = getHighScores();
+            scoreList.innerHTML = '';
+            if (scores.length === 0) {
+                scoreList.innerHTML = '<li>Henüz skor yok!</li>';
+                return;
+            }
+            scores.forEach((s, index) => {
+                const listItem = document.createElement('li');
+                const difficultyText = s.difficulty
+                    ? `(${s.difficulty.charAt(0).toUpperCase() + s.difficulty.slice(1)})`
+                    : '(Bilinmiyor)';
+
+                listItem.innerHTML = `
+                    <span>${index + 1}.</span>
+                    <span class="score-player">${s.name || 'Anonim'}</span>
+                    <span class="score-value">${s.score} Puan</span>
+                    <span class="score-difficulty">${difficultyText}</span>
+                `;
+                scoreList.appendChild(listItem);
+            });
+        }
+
+        // --- Partikül Efektleri ---
+        function createParticles(x, y, color = '#fff', count = 10) {
+            for (let i = 0; i < count; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                gameContainer.appendChild(particle);
+
+                const size = Math.random() * 5 + 3;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                particle.style.backgroundColor = color;
+                
+                let currentX = x;
+                let currentY = y;
+                let opacity = 1;
+                let velocityX = (Math.random() - 0.5) * 5;
+                let velocityY = (Math.random() - 0.5) * 5;
+                let gravity = 0.2;
+
+                const animateParticle = () => {
+                    currentX += velocityX;
+                    currentY += velocityY;
+                    velocityY += gravity;
+                    opacity -= 0.05;
+
+                    particle.style.left = `${currentX}px`;
+                    particle.style.top = `${currentY}px`;
+                    particle.style.opacity = opacity;
+
+                    if (opacity > 0 && currentY < gameContainer.offsetHeight + 20) { // Biraz daha aşağı inebilir
+                        requestAnimationFrame(animateParticle);
+                    } else {
+                        if (particle.parentNode) {
+                            gameContainer.removeChild(particle);
+                        }
+                    }
+                };
+                requestAnimationFrame(animateParticle);
+            }
+        }
+
+        // --- Oyun Mantığı Fonksiyonları ---
+        function applyDifficulty(level) {
+            const settings = difficultySettings[level];
+            timeLeft = settings.gameDuration;
+            timerSpan.textContent = timeLeft;
+            circleSpawnCounter = 0;
+            if (!gameRunning) {
+                // Geçici bir daire oluşturarak boyutu göster
+                const tempCircle = document.createElement('div');
+                tempCircle.classList.add('circle', equippedSkin); // Giysiye göre renk alsın
+                gameContainer.appendChild(tempCircle);
+                tempCircle.style.width = settings.circleSize + 'px';
+                tempCircle.style.height = settings.circleSize + 'px';
+                tempCircle.style.left = '50%';
+                tempCircle.style.top = '50%';
+                tempCircle.style.transform = 'translate(-50%, -50%) scale(1)';
+                tempCircle.style.opacity = 1;
+                tempCircle.style.display = 'block';
+
+                setTimeout(() => {
+                    if (tempCircle.parentNode) {
+                        gameContainer.removeChild(tempCircle);
+                    }
+                }, 500);
+            }
+        }
+
+        function getRandomPosition(circleSize) {
+            const containerWidth = gameContainer.offsetWidth;
+            const containerHeight = gameContainer.offsetHeight;
+
+            const maxX = containerWidth - circleSize;
+            const maxY = containerHeight - circleSize;
+
+            const randomX = Math.floor(Math.random() * maxX);
+            const randomY = Math.floor(Math.random() * maxY);
+
+            return { x: randomX, y: randomY };
+        }
+
+        function createCircle(type = 'good') {
+            const currentDifficulty = difficultySelect.value;
+            const settings = difficultySettings[currentDifficulty];
+            const baseSize = settings.circleSize;
+            const size = (giantCircleActive && type === 'good') ? baseSize * 1.5 : baseSize;
+            const pos = getRandomPosition(size);
+
+            const newCircle = document.createElement('div');
+            newCircle.classList.add('circle', equippedSkin); // Donatılan temayı ekle
+            newCircle.style.width = size + 'px';
+            newCircle.style.height = size + 'px';
+            newCircle.style.left = pos.x + 'px';
+            newCircle.style.top = pos.y + 'px';
+
+            let points = 1;
+            let stayTime = Math.random() * (settings.circleStayTimeMax - settings.circleStayTimeMin) + settings.circleStayTimeMin;
+
+            switch (type) {
+                case 'good':
+                    // Zaten varsayılan tema rengini alır
+                    break;
+                case 'bad':
+                    newCircle.classList.remove(equippedSkin); // Kötü daire kendi rengini alsın
+                    newCircle.classList.add('bad');
+                    points = -2;
+                    stayTime = Math.random() * (settings.circleStayTimeMax * 0.7 - settings.circleStayTimeMin * 0.7) + settings.circleStayTimeMin * 0.7;
+                    break;
+                case 'boss':
+                    newCircle.classList.remove(equippedSkin); // Boss daire kendi rengini alsın
+                    newCircle.classList.add('boss');
+                    points = 5;
+                    stayTime = Math.random() * (settings.circleStayTimeMax * 0.8 - settings.circleStayTimeMin * 0.8) + settings.circleStayTimeMin * 0.8;
+                    newCircle.dataset.hits = 3;
+                    break;
+                case 'power-up':
+                    newCircle.classList.remove(equippedSkin); // Power-up daire kendi rengini alsın
+                    newCircle.classList.add('power-up');
+                    points = 0;
+                    const powerUpTypes = ['timeFreeze', 'doubleScore', 'giantCircle'];
+                    const randomPowerUp = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
+                    newCircle.dataset.powerUpType = randomPowerUp;
+                    break;
+            }
+
+            newCircle.dataset.points = points;
+            newCircle.dataset.type = type;
+
+            gameContainer.appendChild(newCircle);
+            activeCircles.push(newCircle);
+
+            setTimeout(() => {
+                newCircle.classList.add('active');
+                newCircle.style.display = 'block';
+            }, 10);
+
+            const disappearTimer = setTimeout(() => {
+                if (newCircle.parentNode === gameContainer && newCircle.classList.contains('active')) {
+                    removeCircle(newCircle, false);
+                    showFeedback('Kaçırdın!', 'red');
+                    createParticles(newCircle.offsetLeft + newCircle.offsetWidth / 2, newCircle.offsetTop + newCircle.offsetHeight / 2, '#ccc', 5);
+                }
+            }, stayTime);
+
+            newCircle.addEventListener('click', () => {
+                handleCircleClick(newCircle, disappearTimer);
+            });
+        }
+
+        function removeCircle(circleElement, clicked = true) {
+            const color = window.getComputedStyle(circleElement).backgroundColor;
+            const x = circleElement.offsetLeft + circleElement.offsetWidth / 2;
+            const y = circleElement.offsetTop + circleElement.offsetHeight / 2;
+            createParticles(x, y, color, clicked ? 15 : 5);
+
+            circleElement.classList.remove('active');
+            circleElement.classList.add(clicked ? 'explode' : 'shrink');
+
+            circleElement.addEventListener('animationend', () => {
+                if (circleElement.parentNode) {
+                    gameContainer.removeChild(circleElement);
+                }
+            }, { once: true });
+
+            activeCircles = activeCircles.filter(c => c !== circleElement);
+        }
+
+        function handleCircleClick(circleElement, disappearTimer) {
+            if (!gameRunning) return;
+
+            clearTimeout(disappearTimer);
+
+            const type = circleElement.dataset.type;
+            let points = parseInt(circleElement.dataset.points);
+
+            playerStats.totalClicks++; // Başarım için tıklama sayısını artır
+
+            if (type === 'good') {
+                playerStats.goodClicks++;
+            } else if (type === 'bad') {
+                playerStats.badClicks++;
+            }
+
+            if (type === 'boss') {
+                let hitsRemaining = parseInt(circleElement.dataset.hits) - 1;
+                circleElement.dataset.hits = hitsRemaining;
+                showPlayerScoreFeedback(1, circleElement.offsetLeft + circleElement.offsetWidth / 2, circleElement.offsetTop);
+                if (hitsRemaining > 0) {
+                    score += 1;
+                    scoreSpan.textContent = score;
+                    circleElement.style.backgroundColor = `hsl(${Math.random() * 360}, 70%, 60%)`;
+                    circleElement.style.transform = `scale(${1 + hitsRemaining * 0.1})`;
+                    return;
+                } else {
+                    points = parseInt(circleElement.dataset.points);
+                    showFeedback('BOSS Yokedildi!', 'gold');
+                    playerStats.bossesDestroyed++; // Başarım için boss sayısını artır
+                }
+            }
+
+            if (type === 'power-up') {
+                activatePowerUp(circleElement.dataset.powerUpType);
+                showFeedback(`Güçlendirme: ${circleElement.dataset.powerUpType.replace(/([A-Z])/g, ' $1').trim()}`, 'purple');
+                playerStats.powerUpsCollected++; // Başarım için power-up sayısını artır
+            } else {
+                updateCombo();
+
+                if (doubleScoreActive) {
+                    points *= 2;
+                    showFeedback(`X2 Puan!`, 'orange');
+                }
+
+                score += points;
+                scoreSpan.textContent = score;
+                coins += difficultySettings[difficultySelect.value].coinPerClick; // Tıklama başına para
+                updateCoinDisplay();
+
+                showPlayerScoreFeedback(points, circleElement.offsetLeft + circleElement.offsetWidth / 2, circleElement.offsetTop);
+
+                if (points > 0) {
+                    showFeedback('Mükemmel!', '#2ecc71');
+                } else if (points < 0) {
+                    showFeedback('Yanlış Tıklama!', 'red');
+                }
+            }
+            removeCircle(circleElement, true);
+            updateQuestsAchievementsProgress(); // Görev/Başarım ilerlemesini güncelle
+            saveGameData(); // Oyuncu verilerini kaydet
+        }
+
+        function updateCombo() {
+            const currentTime = Date.now();
+            if (currentTime - lastClickTime < COMBO_THRESHOLD) {
+                comboCount++;
+                if (comboCount >= 2 && comboCount % 5 === 0) {
+                    const comboBonus = difficultySettings[difficultySelect.value].comboBonus;
+                    score += comboBonus;
+                    scoreSpan.textContent = score;
+                    coins += Math.floor(comboBonus / 2); // Kombo bonusunun yarısı kadar para
+                    updateCoinDisplay();
+                    showFeedback(`KOMBO x${comboCount}! +${comboBonus} Puan!`, '#2980b9');
+                    showPlayerScoreFeedback(comboBonus, scoreSpan.offsetLeft, scoreSpan.offsetTop);
+                    playerStats.totalCombos++; // Başarım için kombo sayısını artır
+                }
+            } else {
+                comboCount = 0;
+            }
+            lastClickTime = currentTime;
+        }
+
+        function showFeedback(message, color) {
+            feedbackMessageDiv.textContent = message;
+            feedbackMessageDiv.style.color = color;
+            feedbackMessageDiv.style.opacity = 1;
+            feedbackMessageDiv.style.animation = 'none';
+            feedbackMessageDiv.style.left = '50%';
+            feedbackMessageDiv.style.top = '40%';
+            feedbackMessageDiv.style.transform = 'translate(-50%, -50%)';
+            void feedbackMessageDiv.offsetWidth;
+            feedbackMessageDiv.style.animation = 'fadeOutUp 1s ease-out forwards';
+        }
+
+        function showPlayerScoreFeedback(points, x, y) {
+            playerScoreFeedbackDiv.textContent = (points > 0 ? '+' : '') + points;
+            playerScoreFeedbackDiv.style.color = points >= 0 ? '#2ecc71' : 'red';
+            playerScoreFeedbackDiv.style.left = x + 'px';
+            playerScoreFeedbackDiv.style.top = y + 'px';
+            playerScoreFeedbackDiv.style.opacity = 1;
+            playerScoreFeedbackDiv.style.animation = 'none';
+            void playerScoreFeedbackDiv.offsetWidth;
+            playerScoreFeedbackDiv.style.animation = 'scorePop 0.6s ease-out forwards';
+        }
+
+        function spawnCircle() {
+            if (!gameRunning) return;
+
+            const currentDifficulty = difficultySelect.value;
+            const settings = difficultySettings[currentDifficulty];
+
+            if (activeCircles.length >= MAX_ACTIVE_CIRCLES) {
+                return;
+            }
+
+            circleSpawnCounter++;
+            let circleType = 'good';
+            const rand = Math.random();
+
+            if (circleSpawnCounter >= settings.bossSpawnRate && rand < settings.bossCircleSpawnChance) {
+                circleType = 'boss';
+                circleSpawnCounter = 0;
+            } else if (rand < settings.badCircleSpawnChance) {
+                circleType = 'bad';
+            } else if (rand < settings.badCircleSpawnChance + settings.powerUpSpawnChance) {
+                circleType = 'power-up';
+            } else {
+                circleType = 'good';
+            }
+            createCircle(circleType);
+        }
+
+        function activatePowerUp(type) {
+            activePowerUp = type;
+            powerUpDisplay.classList.add('active');
+            activePowerUpSpan.textContent = type.replace(/([A-Z])/g, ' $1').trim();
+            
+            let duration = 0;
+
+            switch (type) {
+                case 'timeFreeze':
+                    duration = 5;
+                    timeFreezeActive = true;
+                    timeFreezeEndTime = Date.now() + duration * 1000;
+                    break;
+                case 'doubleScore':
+                    duration = 7;
+                    doubleScoreActive = true;
+                    break;
+                case 'giantCircle':
+                    duration = 5;
+                    giantCircleActive = true;
+                    break;
+            }
+
+            let remainingPowerUpTime = duration;
+            powerUpTimerSpan.textContent = remainingPowerUpTime;
+            clearInterval(powerUpCountdownInterval);
+            powerUpCountdownInterval = setInterval(() => {
+                remainingPowerUpTime--;
+                powerUpTimerSpan.textContent = remainingPowerUpTime;
+                if (remainingPowerUpTime <= 0) {
+                    clearInterval(powerUpCountdownInterval);
+                    deactivatePowerUp(type);
+                }
+            }, 1000);
+        }
+
+        function deactivatePowerUp(type) {
+            switch (type) {
+                case 'timeFreeze':
+                    timeFreezeActive = false;
+                    break;
+                case 'doubleScore':
+                    doubleScoreActive = false;
+                    break;
+                case 'giantCircle':
+                    giantCircleActive = false;
+                    break;
+            }
+            if (!timeFreezeActive && !doubleScoreActive && !giantCircleActive) {
+                activePowerUp = null;
+                powerUpDisplay.classList.remove('active');
+            } else if (activePowerUp === type) {
+                activePowerUp = null;
+                powerUpDisplay.classList.remove('active');
+            }
+        }
+
+        function changeBackgroundColor() {
+            currentColorIndex = (currentColorIndex + 1) % backgroundColors.length;
+            document.body.style.backgroundColor = backgroundColors[currentColorIndex];
+        }
+
+        function startGame() {
+            if (gameRunning) return;
+
+            playerStats.gamesPlayed++; // Başarım için oyun sayısını artır
+            updateQuestsAchievementsProgress();
+            saveGameData();
+
+            activeCircles.forEach(circle => {
+                if (circle.parentNode) {
+                    gameContainer.removeChild(circle);
+                }
+            });
+            activeCircles = [];
+
+            clearInterval(gameInterval);
+            clearInterval(timerInterval);
+            clearInterval(backgroundColorInterval);
+            clearInterval(powerUpCountdownInterval);
+
+            applyDifficulty(difficultySelect.value);
+            score = 0;
+            comboCount = 0;
+            lastClickTime = 0;
+            doubleScoreActive = false;
+            timeFreezeActive = false;
+            giantCircleActive = false;
+            activePowerUp = null;
+            powerUpDisplay.classList.remove('active');
+            countdownMessage.style.opacity = 0;
+
+            scoreSpan.textContent = score;
+            coinsSpan.textContent = coins; // Para göstergesini güncelle
+            timerSpan.textContent = timeLeft;
+            messageDiv.textContent = '';
+            gameRunning = true;
+
+            // UI Görünürlükleri
+            mainMenu.style.display = 'none';
+            gameArea.style.display = 'flex';
+            startGameButton.style.display = 'none';
+            gameTutorialButton.style.display = 'none';
+            resetButton.style.display = 'none';
+            backToMenuButton.style.display = 'none';
+            difficultySelect.disabled = true;
+            playerNameInput.disabled = true;
+            highScoresDiv.style.display = 'none';
+            shopScreen.style.display = 'none'; // Oyun başlarken mağaza kapalı
+            questsAchievementsScreen.style.display = 'none'; // Oyun başlarken görevler kapalı
+            document.body.style.backgroundColor = backgroundColors[0];
+
+            const currentSettings = difficultySettings[difficultySelect.value];
+            gameInterval = setInterval(spawnCircle, Math.random() * (currentSettings.circleSpawnIntervalMax - currentSettings.circleSpawnIntervalMin) + currentSettings.circleSpawnIntervalMin);
+
+            timerInterval = setInterval(() => {
+                if (!timeFreezeActive) {
+                    timeLeft--;
+                } else {
+                    if (Date.now() > timeFreezeEndTime) {
+                        timeFreezeActive = false;
+                        if (activePowerUp === 'timeFreeze') {
+                            deactivatePowerUp('timeFreeze');
+                        }
+                    }
+                }
+
+                timerSpan.textContent = timeLeft;
+
+                if (timeLeft <= 10 && timeLeft > 0) {
+                    countdownMessage.textContent = timeLeft;
+                    countdownMessage.style.opacity = 1;
+                } else {
+                    countdownMessage.style.opacity = 0;
+                }
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            backgroundColorInterval = setInterval(changeBackgroundColor, 5000);
+
+            // Tüm zorluklarda oynandı başarımı için kontrol
+            if (difficultySelect.value === 'easy') achievements[5].current.easy = true;
+            if (difficultySelect.value === 'medium') achievements[5].current.medium = true;
+            if (difficultySelect.value === 'hard') achievements[5].current.hard = true;
+            if (difficultySelect.value === 'insane') achievements[5].current.insane = true;
+
+            const allDifficultiesPlayed = Object.values(achievements[5].current).every(val => val === true);
+            if (allDifficultiesPlayed && !achievements[5].completed) {
+                achievements[5].completed = true;
+                coins += achievements[5].reward;
+                updateCoinDisplay();
+                saveGameData();
+                showFeedback('Başarım Kazanıldı: ' + achievements[5].name, 'gold');
+            }
+        }
+
+        function endGame() {
+            clearInterval(gameInterval);
+            clearInterval(timerInterval);
+            clearInterval(backgroundColorInterval);
+            clearInterval(powerUpCountdownInterval);
+
+            activeCircles.forEach(circle => {
+                if (circle.parentNode) {
+                    gameContainer.removeChild(circle);
+                }
+            });
+            activeCircles = [];
+            gameRunning = false;
+
+            countdownMessage.style.opacity = 0;
+
+            messageDiv.textContent = `Oyun bitti! Puanın: ${score}`;
+            resetButton.style.display = 'block';
+            backToMenuButton.style.display = 'inline-block';
+            
+            difficultySelect.disabled = false;
+            playerNameInput.disabled = false;
+            highScoresDiv.style.display = 'block';
+
+            const targetScore = Math.floor(difficultySettings[difficultySelect.value].gameDuration * 1.5);
+            if (score >= targetScore) {
+                messageDiv.textContent += ` Tebrikler! Hedefi aştın! (${targetScore} Puan)`;
+                messageDiv.style.color = '#27ae60';
+            } else {
+                messageDiv.style.color = '#e74c3c';
+            }
+
+            saveHighScore(score, playerNameInput.value, difficultySelect.value);
+            document.body.style.backgroundColor = backgroundColors[0];
+        }
+
+        // --- Mağaza Fonksiyonları ---
+        function openShop() {
+            hideAllScreens();
+            shopScreen.style.display = 'flex';
+            updateShopDisplay();
+        }
+
+        function updateShopDisplay() {
+            shopCoinDisplay.textContent = coins;
+            skinList.innerHTML = ''; // Mağazayı temizle
+
+            skins.forEach(skin => {
+                const skinItem = document.createElement('div');
+                skinItem.classList.add('skin-item');
+                if (equippedSkin === skin.id) {
+                     skinItem.style.borderColor = '#2ecc71'; // Donatılanı vurgula
+                     skinItem.style.boxShadow = '0 0 10px rgba(46, 204, 113, 0.5)';
+                }
+
+                const skinPreview = document.createElement('div');
+                skinPreview.classList.add('skin-preview', skin.colorClass);
+                skinItem.appendChild(skinPreview);
+
+                const skinName = document.createElement('h4');
+                skinName.textContent = skin.name;
+                skinItem.appendChild(skinName);
+
+                const buyEquipButton = document.createElement('button');
+                if (skin.owned) {
+                    if (equippedSkin === skin.id) {
+                        buyEquipButton.textContent = 'Donatıldı';
+                        buyEquipButton.classList.add('equipped');
+                        buyEquipButton.disabled = true;
+                    } else {
+                        buyEquipButton.textContent = 'Donat';
+                        buyEquipButton.onclick = () => equipSkin(skin.id);
+                    }
+                } else {
+                    buyEquipButton.textContent = `Al (${skin.price} Para)`;
+                    buyEquipButton.disabled = coins < skin.price;
+                    buyEquipButton.onclick = () => buySkin(skin.id);
+                }
+                skinItem.appendChild(buyEquipButton);
+                skinList.appendChild(skinItem);
+            });
+        }
+
+        function buySkin(skinId) {
+            const skinToBuy = skins.find(s => s.id === skinId);
+            if (skinToBuy && !skinToBuy.owned && coins >= skinToBuy.price) {
+                coins -= skinToBuy.price;
+                skinToBuy.owned = true;
+                equippedSkin = skinId; // Otomatik olarak donat
+                updateCoinDisplay();
+                saveGameData();
+                updateShopDisplay(); // Mağazayı güncelle
+                showFeedback(`'${skinToBuy.name}' Teması Alındı!`, 'gold');
+            } else {
+                showFeedback('Yeterli paran yok!', 'red');
+            }
+        }
+
+        function equipSkin(skinId) {
+            const skinToEquip = skins.find(s => s.id === skinId);
+            if (skinToEquip && skinToEquip.owned && equippedSkin !== skinId) {
+                equippedSkin = skinId;
+                saveGameData();
+                updateShopDisplay(); // Mağazayı güncelle
+                showFeedback(`'${skinToEquip.name}' Teması Donatıldı!`, 'blue');
+            }
+        }
+
+        // --- Görevler ve Başarımlar Fonksiyonları ---
+        function openQuestsAchievements() {
+            hideAllScreens();
+            questsAchievementsScreen.style.display = 'flex';
+            updateQuestsAchievementsDisplay();
+            // Varsayılan olarak günlük görevler sekmesini aç
+            document.querySelector('.qa-tab-button[data-tab="quests"]').click();
+        }
+
+        function generateDailyQuests() {
+            dailyQuests = [];
+            const numQuests = 2; // Her gün 2 görev
+
+            for (let i = 0; i < numQuests; i++) {
+                const availableQuestTypes = questTypes.filter(qt =>
+                    !(dailyQuests.some(dq => dq.type === qt.targetType) && qt.targetType !== 'badClicks') // Her tipden birer tane olsun, badClicks birden fazla olabilir
+                );
+                if (availableQuestTypes.length === 0) break;
+
+                const randomType = availableQuestTypes[Math.floor(Math.random() * availableQuestTypes.length)];
+                let target = Math.floor(Math.random() * (randomType.maxTarget - randomType.minTarget + 1)) + randomType.minTarget;
+                
+                // Kötüye tıklama görevleri için hedef farklı yorumlanabilir
+                let description = randomType.description;
+                if (randomType.name === 'Kötüyü Kaçırma') {
+                    // Bu tip bir görev için 'tıklamama' hedefi belirlemek zor.
+                    // Bunun yerine, 'X tane iyi daireye tıkla ve hiç kötüye tıklama' gibi bir mantık daha iyi olur.
+                    // Şimdilik bunu 'X tane kötü daireye tıklama' olarak basit tutalım, ileride geliştirilebilir.
+                     description = `${target} tane kötü daireye TIKLA!`; // Test amaçlı kolaylık
+                } else {
+                    description = `${target} tane ${randomType.name.toLowerCase()} yap!`;
+                }
+
+                dailyQuests.push({
+                    id: `${randomType.targetType}_${Date.now()}_${i}`,
+                    name: randomType.name,
+                    description: description,
+                    target: target,
+                    current: 0,
+                    reward: Math.floor(target * randomType.rewardMultiplier),
+                    completed: false,
+                    collected: false, // Ödül toplandı mı?
+                    type: randomType.targetType
+                });
+            }
+            saveGameData();
+        }
+
+        function updateQuestsAchievementsProgress() {
+            // Günlük Görevler ilerlemesi
+            dailyQuests.forEach(quest => {
+                if (!quest.completed) {
+                    if (quest.type === 'totalClicks') quest.current = playerStats.totalClicks;
+                    else if (quest.type === 'goodClicks') quest.current = playerStats.goodClicks;
+                    else if (quest.type === 'badClicks') quest.current = playerStats.badClicks; // Kötüye tıklama için özel sayım
+                    else if (quest.type === 'bossesDestroyed') quest.current = playerStats.bossesDestroyed;
+                    else if (quest.type === 'totalCombos') quest.current = playerStats.totalCombos;
+                    else if (quest.type === 'powerUpsCollected') quest.current = playerStats.powerUpsCollected;
+
+                    if (quest.current >= quest.target) {
+                        quest.completed = true;
+                    }
+                }
+            });
+
+            // Başarımlar ilerlemesi
+            achievements.forEach(ach => {
+                if (!ach.completed) {
+                    if (ach.id === 'first_game') ach.current = playerStats.gamesPlayed;
+                    else if (ach.id === 'total_100_clicks') ach.current = playerStats.totalClicks;
+                    else if (ach.id === 'total_500_clicks') ach.current = playerStats.totalClicks;
+                    else if (ach.id === 'boss_slayer') ach.current = playerStats.bossesDestroyed;
+                    else if (ach.id === 'kombo_master') ach.current = playerStats.totalCombos;
+                    // 'all_difficulties' achievement handled in startGame
+                    
+                    if (typeof ach.current === 'number' && ach.current >= ach.target) {
+                        ach.completed = true;
+                        coins += ach.reward;
+                        updateCoinDisplay();
+                        showFeedback('Başarım Kazanıldı: ' + ach.name, 'gold');
+                    }
+                }
+            });
+            saveGameData();
+            updateQuestsAchievementsDisplay(); // Ekranı güncelle
+        }
+
+        function updateQuestsAchievementsDisplay() {
+            // Günlük Görevler Sekmesi
+            questsSection.innerHTML = '';
+            dailyQuests.forEach(quest => {
+                const questItem = document.createElement('div');
+                questItem.classList.add('qa-item');
+                questItem.innerHTML = `
+                    <h4>${quest.name}</h4>
+                    <p>${quest.description}</p>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" style="width: ${Math.min(100, (quest.current / quest.target) * 100)}%;"></div>
+                    </div>
+                    <p>${quest.current}/${quest.target}</p>
+                    <span class="qa-reward">Ödül: ${quest.reward} Para</span>
+                `;
+                if (quest.completed && !quest.collected) {
+                    const collectButton = document.createElement('button');
+                    collectButton.classList.add('collect-reward');
+                    collectButton.textContent = 'Ödülü Topla';
+                    collectButton.onclick = () => collectQuestReward(quest.id);
+                    questItem.appendChild(collectButton);
+                } else if (quest.collected) {
+                    questItem.innerHTML += '<p class="completed-text">Tamamlandı ve Toplandı!</p>';
+                }
+                questsSection.appendChild(questItem);
+            });
+
+            // Başarımlar Sekmesi
+            achievementsSection.innerHTML = '';
+            achievements.forEach(ach => {
+                const achItem = document.createElement('div');
+                achItem.classList.add('qa-item');
+                let progressText = '';
+                let progressBarWidth = 0;
+
+                if (ach.id === 'all_difficulties') {
+                    const completedCount = Object.values(ach.current).filter(val => val === true).length;
+                    progressText = `${completedCount}/${ach.target}`;
+                    progressBarWidth = (completedCount / ach.target) * 100;
+                } else {
+                    progressText = `${ach.current}/${ach.target}`;
+                    progressBarWidth = (ach.current / ach.target) * 100;
+                }
+                progressBarWidth = Math.min(100, progressBarWidth);
+
+                achItem.innerHTML = `
+                    <h4>${ach.name}</h4>
+                    <p>${ach.description}</p>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" style="width: ${progressBarWidth}%;"></div>
+                    </div>
+                    <p>${progressText}</p>
+                    <span class="qa-reward">Ödül: ${ach.reward} Para</span>
+                `;
+                if (ach.completed) {
+                    achItem.innerHTML += '<p class="completed-text">Tamamlandı!</p>';
+                }
+                achievementsSection.appendChild(achItem);
+            });
+        }
+
+        function collectQuestReward(questId) {
+            const quest = dailyQuests.find(q => q.id === questId);
+            if (quest && quest.completed && !quest.collected) {
+                coins += quest.reward;
+                quest.collected = true;
+                updateCoinDisplay();
+                saveGameData();
+                updateQuestsAchievementsDisplay();
+                showFeedback(`Görev Tamamlandı: +${quest.reward} Para!`, 'gold');
+            }
+        }
+
+
+        // --- Ekran Görünürlük Yönetimi ---
+        function hideAllScreens() {
+            mainMenu.style.display = 'none';
+            gameArea.style.display = 'none';
+            shopScreen.style.display = 'none';
+            questsAchievementsScreen.style.display = 'none';
+            tutorialOverlay.classList.remove('active'); // Tutorial açıksa kapat
+        }
+
+        function showScreen(screenElement) {
+            hideAllScreens();
+            screenElement.style.display = 'flex';
+        }
+
+        // --- Olay Dinleyicileri ---
+        // Ana Menü Butonları
+        playButton.addEventListener('click', () => {
+            showScreen(gameArea);
+            startGameButton.style.display = 'inline-block';
+            gameTutorialButton.style.display = 'inline-block';
+            resetButton.style.display = 'none';
+            backToMenuButton.style.display = 'none';
+            difficultySelect.disabled = false;
+            playerNameInput.disabled = false;
+            highScoresDiv.style.display = 'block';
+            displayHighScores();
+            // Oyuncu para ve istatistiklerini göster
+            updateCoinDisplay();
+        });
+
+        menuTutorialButton.addEventListener('click', () => {
+            tutorialOverlay.classList.add('active');
+        });
+
+        menuShopButton.addEventListener('click', openShop);
+        
+        menuQuestsAchievementsButton.addEventListener('click', openQuestsAchievements);
+
+        menuScoresButton.addEventListener('click', () => {
+            showScreen(gameArea); // Geçici olarak oyun alanını kullanıyoruz, butonsuz
+            startGameButton.style.display = 'none';
+            gameTutorialButton.style.display = 'none';
+            resetButton.style.display = 'none';
+            backToMenuButton.style.display = 'inline-block';
+            difficultySelect.disabled = true;
+            playerNameInput.disabled = true;
+            messageDiv.textContent = '';
+            highScoresDiv.style.display = 'block';
+            displayHighScores();
+        });
+
+
+        // Oyun Alanı Butonları
+        startGameButton.addEventListener('click', startGame);
+        
+        resetButton.addEventListener('click', () => {
+            messageDiv.textContent = '';
+            startGameButton.style.display = 'inline-block';
+            gameTutorialButton.style.display = 'inline-block';
+            resetButton.style.display = 'none';
+            backToMenuButton.style.display = 'none';
+            score = 0;
+            applyDifficulty(difficultySelect.value);
+            scoreSpan.textContent = score;
+            displayHighScores();
+            updateCoinDisplay(); // Para göstergesini güncelle
+        });
+
+        gameTutorialButton.addEventListener('click', () => {
+            tutorialOverlay.classList.add('active');
+        });
+
+        closeTutorialButton.addEventListener('click', () => {
+            tutorialOverlay.classList.remove('active');
+        });
+
+        backToMenuButton.addEventListener('click', () => {
+            // Tüm oyun içi durumları sıfırla ve menüye dön
+            clearInterval(gameInterval);
+            clearInterval(timerInterval);
+            clearInterval(backgroundColorInterval);
+            clearInterval(powerUpCountdownInterval);
+
+            activeCircles.forEach(circle => {
+                if (circle.parentNode) gameContainer.removeChild(circle);
+            });
+            activeCircles = [];
+            gameRunning = false;
+
+            messageDiv.textContent = '';
+            countdownMessage.style.opacity = 0;
+            powerUpDisplay.classList.remove('active');
+            document.body.style.backgroundColor = backgroundColors[0];
+
+            score = 0;
+            timeLeft = 30;
+            scoreSpan.textContent = score;
+            timerSpan.textContent = timeLeft;
+
+            difficultySelect.disabled = false;
+            playerNameInput.disabled = false;
+
+            showScreen(mainMenu); // Ana menüyü göster
+        });
+
+        difficultySelect.addEventListener('change', () => {
+            if (!gameRunning) {
+                 applyDifficulty(difficultySelect.value);
+            }
+        });
+
+        // Mağaza Butonları
+        shopBackButton.addEventListener('click', () => showScreen(mainMenu));
+
+        // Görevler/Başarımlar Sekme Butonları
+        qaTabButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                qaTabButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+                
+                document.querySelectorAll('.qa-section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                document.getElementById(button.dataset.tab + '-section').classList.add('active');
+            });
+        });
+
+        qaBackButton.addEventListener('click', () => showScreen(mainMenu));
+
+
+        // Sayfa yüklendiğinde oyun verilerini yükle ve ana menüyü göster
+        document.addEventListener('DOMContentLoaded', () => {
+            loadGameData();
+            applyDifficulty(difficultySelect.value); // Varsayılan zorluğu uygula
+            showScreen(mainMenu); // Ana menüyü göster
+        });
+    </script>
+</body>
+</html>
